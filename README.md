@@ -7,11 +7,15 @@
 
 ### v2 (현재 작업 중)
 
-React + FastAPI 웹앱. 브랜치 `feat/react-migration`.
+Cloudflare Workers 웹앱. 브랜치 `feat/react-migration`.
 
 - Frontend: `React 18` + `Vite` + `TypeScript` (zustand, recharts, react-router)
-- Backend: `FastAPI` + `Pydantic` + `NumPy` + `ReportLab`
-- 배포: 프런트 빌드 결과를 FastAPI가 함께 서빙하는 단일 컨테이너 (Cloud Run)
+- Worker: TypeScript. 약동학, 안전성 룰 엔진, 검증을 모두 Worker에서 처리
+- 배포: 단일 Worker가 `/api`를 처리하고 정적 자산으로 SPA를 서빙
+
+`backend/`의 FastAPI 구현은 전환 과정에서 먼저 작성한 것으로, 지금은 배포에 쓰이지 않고
+**TypeScript 포팅의 수치 대조군**으로만 남아 있습니다. Worker의 parity 테스트가 두 구현을
+1e-9 상대오차로 비교합니다.
 
 전환 과정과 이관 중 고친 버그는 [docs/v2_migration.md](docs/v2_migration.md)에 정리했습니다.
 
@@ -112,42 +116,37 @@ Stack: `Python`, `Streamlit`, `NumPy`, `Pandas`, `Plotly`, `ReportLab`
 ## 설치 및 실행 (v2)
 
 ### 요구 사항
-- Python 3.12+
 - Node.js 20+
 
-### 1) 백엔드
+### 설치
 
 ```bash
-cd backend
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python -m uvicorn app.main:app --reload --port 8000
+npm install
+npm --prefix frontend install
 ```
 
-### 2) 프런트엔드
+### 로컬 실행
+
+프런트를 빌드한 뒤 Worker를 띄웁니다.
 
 ```bash
-cd frontend
-npm install
 npm run dev
 ```
 
-`http://127.0.0.1:5173`에서 열리며 `/api`와 `/health`는 백엔드로 프록시됩니다.
-
-### 3) 단일 서버로 실행
-
-프런트를 빌드해 두면 백엔드가 SPA까지 함께 서빙합니다.
-
-```bash
-cd frontend && npm run build
-cd ../backend && .venv/bin/python -m uvicorn app.main:app --port 8000
-```
+`http://localhost:8788`에서 열립니다. 프런트만 빠르게 고칠 때는
+`npm --prefix frontend run dev`로 Vite 개발 서버(`:5173`)를 쓰면 `/api`가 프록시됩니다.
 
 ### 테스트
 
 ```bash
-cd backend && .venv/bin/python -m pytest app/tests
-cd frontend && npm run build
+npm test        # Worker 단위 + Python 구현과의 parity 테스트
+npm run typecheck
+```
+
+### 배포
+
+```bash
+npm run deploy
 ```
 
 ---
@@ -174,13 +173,13 @@ legacy Streamlit 앱은 PyInstaller + pywebview로 macOS `.app` 번들을 만드
 
 ```text
 AndroFrame/
-├── backend/
-│   └── app/
-│       ├── api/            # FastAPI 라우터
-│       ├── core/           # 약동학(pk), 약물 DB, 단위, 지표, 보정, 안전성 룰
-│       ├── schemas/        # Pydantic 모델
-│       ├── services/       # 시뮬레이션/검증/안전성/리포트
-│       └── tests/
+├── worker/
+│   ├── src/
+│   │   ├── index.ts        # Worker 엔트리. /api 라우팅 + 정적 자산 서빙
+│   │   └── core/           # 약동학(pk), 약물 DB, 단위, 지표, 보정, 안전성 룰
+│   └── tests/              # API 테스트 + Python 구현과의 parity 테스트
+├── backend/                # 대조군 FastAPI 구현 (배포 안 함)
+├── scripts/                # drugDb.ts / fixtures.json 생성기
 ├── frontend/
 │   └── src/
 │       ├── api/            # 백엔드 클라이언트
@@ -190,8 +189,7 @@ AndroFrame/
 │       └── riskMessages.ts # 안전성 코드 → 문구
 ├── legacy/streamlit/       # 기존 Streamlit 앱 + 회귀 테스트
 ├── docs/v2_migration.md    # 전환 기록
-├── Dockerfile              # 프런트 빌드 + FastAPI 단일 이미지
-└── cloudbuild.yaml         # Cloud Run 배포
+└── wrangler.jsonc          # Cloudflare Workers 설정
 ```
 
 ---

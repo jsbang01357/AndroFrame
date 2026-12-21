@@ -8,9 +8,8 @@ import {
   parsePatientDbFile,
 } from "../utils/emrFile";
 import { downloadIcsFile } from "../utils/icsFile";
-import { downloadPdfReport } from "../utils/pdfFile";
 import { downloadProjectFile, toProjectEnvelope } from "../utils/projectFile";
-import { downloadHtmlReport } from "../utils/reportHtmlFile";
+import { downloadHtmlReport, printHtmlReport } from "../utils/reportHtmlFile";
 
 export function ReportPage() {
   const { copy } = useI18n();
@@ -118,13 +117,13 @@ export function ReportPage() {
           <button
             className="button button--ghost"
             onClick={() => {
-              void downloadPdfReport({
+              printHtmlReport({
                 project,
                 latestSimulation,
                 latestComparisonSimulation,
                 latestValidation,
                 safetyChecklist,
-              }, apiBaseUrl);
+              });
             }}
           >
             {copy.report.exportPdf}

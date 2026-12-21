@@ -70,12 +70,58 @@ trough/평균을 구합니다. 이 동작을 `backend/app/core/metrics.py`에 �
 
 PDF 폰트 탐색 경로에 특정 사용자 홈 경로가 하드코딩돼 있어 `Path.home()` 기반으로 바꿨습니다.
 
+## 3단계: Cloudflare Workers로 이전
+
+FastAPI/Cloud Run 대신 Cloudflare Workers 단일 Worker로 배포합니다.
+jisong.dev, NeuroFrame과 스택이 같아지고, 컨테이너·콜드스타트·이미지 빌드가 사라집니다.
+
+### 무엇을 옮겼나
+
+`backend/app/core/`의 Python 모듈을 `worker/src/core/`의 TypeScript로 포팅했습니다.
+
+| Python | TypeScript |
+|---|---|
+| `drug_db.py` | `drugDb.ts` (생성됨) |
+| `pk.py` | `pk.ts` |
+| `units.py` | `units.ts` |
+| `metrics.py` | `metrics.ts` |
+| `calibration.py` | `calibration.ts` |
+| `safety.py` | `safety.ts` |
+| `api/` + `services/` | `index.ts` |
+
+numpy 사용처는 전부 `linspace`, `exp`, `clip`, `diff`, `searchsorted` 같은 초보적 연산이라
+선형대수 없이 그대로 옮길 수 있었습니다. `linspace`는 numpy와 끝점 처리를 맞췄습니다.
+
+### 드리프트 방지
+
+- **`worker/src/core/drugDb.ts`는 생성 파일입니다.** `scripts/gen_drugdb.py`가
+  `backend/app/core/drug_db.py`에서 뽑아냅니다. 직접 고치지 마세요.
+- **parity 테스트가 두 구현을 대조합니다.** `scripts/gen_fixtures.py`가 Python 구현으로
+  `worker/tests/fixtures.json`(PK 63케이스 / 안전성 6 / VTE 6)을 만들고,
+  `worker/tests/parity.test.ts`가 TypeScript 결과를 **1e-9 상대오차**로 비교합니다.
+  3개 체형 × 6개 제형(+병용) × 3가지 투여 패턴(중단/재개, 보정계수 포함)을 덮습니다.
+
+`backend/`는 더 이상 배포되지 않고 이 대조군 역할만 합니다.
+
+### PDF 리포트
+
+reportlab은 Workers에서 못 돌고, 한글 폰트 NanumGothic.ttf는 4.5 MB라 Worker 스크립트에
+번들할 수 없습니다. 대신 이미 있던 **인쇄용 HTML 리포트**를 주 경로로 삼고,
+"PDF로 인쇄" 버튼이 그 리포트를 새 창에 띄워 브라우저 인쇄 대화상자를 엽니다
+(`frontend/src/utils/reportHtmlFile.ts`의 `printHtmlReport`).
+브라우저가 한글과 페이지 나눔을 처리하므로 폰트를 보낼 필요가 없고,
+기존 서버 PDF 폴백(`utils/pdfFile.ts`, 비ASCII를 `?`로 떨구던 코드)은 삭제했습니다.
+
 ## 테스트
 
 ```bash
-cd backend && .venv/bin/python -m pytest app/tests    # 40 passed
-cd frontend && npm run build                          # tsc + vite build
+npm test                                              # 96 passed (API 20 + parity 76)
+npm run typecheck                                     # worker + frontend
+cd backend && .venv/bin/python -m pytest app/tests    # 40 passed (대조군)
 ```
+
+Worker 실행 결과는 FastAPI와 수치가 같습니다. 주 1회 enanthate 100 mg 기준
+peak 1329.9 / trough 589.2 / 평균 958.3 / 변동폭 77.3%로 양쪽이 일치합니다.
 
 legacy 회귀 테스트는 자기 디렉터리에서 실행합니다(`streamlit` 설치 필요):
 
@@ -86,5 +132,7 @@ cd legacy/streamlit && python -m pytest tests/
 ## 남은 일
 
 - Streamlit Cloud에 연결된 기존 배포를 어떻게 정리할지 결정 (현재 main은 Streamlit 앱)
+- `androframe.jisong.dev` 커스텀 도메인 연결 (현재 wrangler.jsonc는 workers.dev만 설정)
+- `backend/`를 언제까지 들고 갈지 — parity 대조군 가치가 떨어지면 삭제
 - 번들 크기 798 kB — 라우트 단위 code splitting 여지
 - EMR/ICS/프로젝트 JSON 라운드트립을 실제 legacy 파일로 재확인

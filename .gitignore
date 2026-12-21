@@ -26,13 +26,24 @@ dist/
 # PyInstaller spec files
 *.spec
 
-# Patient data (CSV/JSON) - Exclude i18n.json from being ignored
+# Patient data (CSV/JSON). The blanket *.json rule keeps exported patient
+# projects and EMR dumps out of the repo by default; project config files are
+# re-included one by one below so a new data file is never committed by
+# accident.
 *.csv
 *.json
 !i18n.json
+!package.json
+!package-lock.json
+!tsconfig*.json
+!frontend/tsconfig*.json
+!worker/tsconfig*.json
+!.vscode/*.json
+!worker/tests/fixtures.json
 
 # v2 web app (React + FastAPI)
 node_modules/
 frontend/dist/
 frontend/.vite/
 backend/.venv/
+.wrangler/

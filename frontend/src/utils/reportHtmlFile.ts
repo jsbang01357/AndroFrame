@@ -315,3 +315,34 @@ export function downloadHtmlReport(input: ReportHtmlInput) {
   link.click();
   URL.revokeObjectURL(url);
 }
+
+/**
+ * Open the report in a new window and raise the print dialog, which is how the
+ * app produces a PDF now: the browser renders Korean text and page breaks
+ * correctly, and no font has to be shipped to the client.
+ */
+export function printHtmlReport(input: ReportHtmlInput): boolean {
+  const html = buildHtmlReport(input);
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    // Pop-up blocked — fall back to downloading the file.
+    downloadHtmlReport(input);
+    return false;
+  }
+
+  printWindow.document.open();
+  printWindow.document.write(html);
+  printWindow.document.close();
+
+  const triggerPrint = () => {
+    printWindow.focus();
+    printWindow.print();
+  };
+
+  if (printWindow.document.readyState === "complete") {
+    triggerPrint();
+  } else {
+    printWindow.addEventListener("load", triggerPrint, { once: true });
+  }
+  return true;
+}
