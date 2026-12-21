@@ -149,6 +149,9 @@ npm run typecheck
 npm run deploy
 ```
 
+`androframe.jisong.dev`로 배포됩니다. custom domain 라우트라 첫 배포 때 wrangler가
+DNS 레코드를 만듭니다.
+
 ---
 
 ## 설치 및 실행 (legacy Streamlit)

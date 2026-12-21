@@ -132,7 +132,6 @@ cd legacy/streamlit && python -m pytest tests/
 ## 남은 일
 
 - Streamlit Cloud에 연결된 기존 배포를 어떻게 정리할지 결정 (현재 main은 Streamlit 앱)
-- `androframe.jisong.dev` 커스텀 도메인 연결 (현재 wrangler.jsonc는 workers.dev만 설정)
 - `backend/`를 언제까지 들고 갈지 — parity 대조군 가치가 떨어지면 삭제
 - 번들 크기 798 kB — 라우트 단위 code splitting 여지
 - EMR/ICS/프로젝트 JSON 라운드트립을 실제 legacy 파일로 재확인
