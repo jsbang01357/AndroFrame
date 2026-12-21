@@ -30,3 +30,9 @@ dist/
 *.csv
 *.json
 !i18n.json
+
+# v2 web app (React + FastAPI)
+node_modules/
+frontend/dist/
+frontend/.vite/
+backend/.venv/

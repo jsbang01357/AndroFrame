@@ -1,11 +1,24 @@
 # 🧬 AndroFrame
 
-**AndroFrame**은 트랜스남성 HRT(호르몬 치료) 스케줄을 시뮬레이션하고, 안전성/수술 계획/리포트/데이터 관리를 한 화면에서 수행하는 Streamlit 앱입니다.
+**AndroFrame**은 트랜스남성 HRT(테스토스테론 치료) 스케줄을 시뮬레이션하고, 안전성/수술 계획/리포트/데이터 관리를 한 화면에서 수행하는 웹앱입니다.
 
-- ⚠️ 이 프로젝트는 현재 **Beta (`0.9.0-beta.1`)** 단계이며, 기능/문구/로직이 계속 변경되는 **개발 진행 중 버전**입니다.
-
-- Stack: `Python`, `Streamlit`, `NumPy`, `Pandas`, `Plotly`, `ReportLab`
+- ⚠️ 이 프로젝트는 **개발 진행 중 버전**이며, 기능/문구/로직이 계속 변경됩니다.
 - Language: `KO / EN` (i18n 기반)
+
+### v2 (현재 작업 중)
+
+React + FastAPI 웹앱. 브랜치 `feat/react-migration`.
+
+- Frontend: `React 18` + `Vite` + `TypeScript` (zustand, recharts, react-router)
+- Backend: `FastAPI` + `Pydantic` + `NumPy` + `ReportLab`
+- 배포: 프런트 빌드 결과를 FastAPI가 함께 서빙하는 단일 컨테이너 (Cloud Run)
+
+전환 과정과 이관 중 고친 버그는 [docs/v2_migration.md](docs/v2_migration.md)에 정리했습니다.
+
+### v1 (legacy)
+
+기존 Streamlit 앱은 `legacy/streamlit/`에 그대로 남아 있습니다.
+Stack: `Python`, `Streamlit`, `NumPy`, `Pandas`, `Plotly`, `ReportLab`
 
 ---
 
@@ -96,51 +109,64 @@
 
 ---
 
-## 설치 및 실행
+## 설치 및 실행 (v2)
 
 ### 요구 사항
-- Python 3.9+
-- pip
+- Python 3.12+
+- Node.js 20+
 
-### 1) 설치
+### 1) 백엔드
+
 ```bash
-pip install -r requirements.txt
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m uvicorn app.main:app --reload --port 8000
 ```
 
-### 2) 실행
+### 2) 프런트엔드
+
 ```bash
-streamlit run main.py
+cd frontend
+npm install
+npm run dev
 ```
 
-또는 macOS 실행 스크립트:
+`http://127.0.0.1:5173`에서 열리며 `/api`와 `/health`는 백엔드로 프록시됩니다.
+
+### 3) 단일 서버로 실행
+
+프런트를 빌드해 두면 백엔드가 SPA까지 함께 서빙합니다.
+
 ```bash
-./run.command
+cd frontend && npm run build
+cd ../backend && .venv/bin/python -m uvicorn app.main:app --port 8000
+```
+
+### 테스트
+
+```bash
+cd backend && .venv/bin/python -m pytest app/tests
+cd frontend && npm run build
 ```
 
 ---
 
-## 오프라인(.app) 빌드 (macOS)
+## 설치 및 실행 (legacy Streamlit)
 
-현재 오프라인 배포는 `stlite` 대신 macOS `.app` 번들 방식을 사용합니다.
-
-### 1) 빌드 도구 설치
 ```bash
-pip install pyinstaller pywebview
+cd legacy/streamlit
+pip install -r requirements.txt
+streamlit run main.py
 ```
 
-### 2) .app 빌드
-```bash
-pyinstaller --noconfirm --clean AndroFrame.spec
-```
+---
 
-### 3) 실행
-```bash
-open dist/AndroFrame.app
-```
+## 오프라인(.app) 빌드 (macOS, legacy)
 
-참고:
-- 첫 실행 시 macOS 보안 경고가 뜨면 앱을 우클릭 후 `열기`로 1회 허용하세요.
-- 배포 시에는 `dist/AndroFrame.app` 번들 폴더 자체를 전달하면 됩니다.
+legacy Streamlit 앱은 PyInstaller + pywebview로 macOS `.app` 번들을 만드는 구성을 썼습니다.
+다만 빌드에 필요한 `AndroFrame.spec`과 `launcher.py`는 현재 저장소에 포함돼 있지 않아,
+다시 빌드하려면 두 파일을 먼저 복원해야 합니다.
 
 ---
 
@@ -148,18 +174,24 @@ open dist/AndroFrame.app
 
 ```text
 AndroFrame/
-├── main.py                 # 앱 엔트리
-├── simulator.py            # 시뮬레이션 탭 로직
-├── ui_components.py        # 사이드바/탭 UI 컴포넌트
-├── analysis.py             # 약동학/분석 엔진
-├── data.py                 # 약물/가이드 데이터
-├── utils.py                # i18n, 계산 유틸
-├── inout.py                # JSON/PDF/ICS/DB I/O
-├── EMR.py                  # EMR 로딩/관리
-├── i18n.json               # KO/EN 번역 리소스
-├── launcher.py             # .app 실행용 런처
-├── AndroFrame.spec         # PyInstaller 빌드 설정
-└── requirements.txt
+├── backend/
+│   └── app/
+│       ├── api/            # FastAPI 라우터
+│       ├── core/           # 약동학(pk), 약물 DB, 단위, 지표, 보정, 안전성 룰
+│       ├── schemas/        # Pydantic 모델
+│       ├── services/       # 시뮬레이션/검증/안전성/리포트
+│       └── tests/
+├── frontend/
+│   └── src/
+│       ├── api/            # 백엔드 클라이언트
+│       ├── pages/          # 시뮬레이션/안전/검증/보정/계획/파일/설정/FAQ
+│       ├── store/          # zustand 프로젝트 상태
+│       ├── i18n.ts         # KO/EN 문구
+│       └── riskMessages.ts # 안전성 코드 → 문구
+├── legacy/streamlit/       # 기존 Streamlit 앱 + 회귀 테스트
+├── docs/v2_migration.md    # 전환 기록
+├── Dockerfile              # 프런트 빌드 + FastAPI 단일 이미지
+└── cloudbuild.yaml         # Cloud Run 배포
 ```
 
 ---
