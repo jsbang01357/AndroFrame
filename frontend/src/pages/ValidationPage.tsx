@@ -88,6 +88,7 @@ export function ValidationPage() {
         <h2>{copy.validation.batch}</h2>
         <input
           type="file"
+          aria-label={copy.validation.import}
           accept=".csv"
           onChange={(event) => {
             const file = event.target.files?.[0];
